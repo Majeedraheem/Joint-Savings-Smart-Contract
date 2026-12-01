@@ -1,44 +1,43 @@
 pragma solidity ^0.5.0;
 
+/// @notice Local demo of deposits and withdrawals to two configured holders.
 contract JointSavings {
-
-    address payable accountOne;
-    address payable accountTwo;
+    address private initializer;
+    address payable private accountOne;
+    address payable private accountTwo;
     address public lastToWithdraw;
     uint public lastWithdrawAmount;
-    uint public contractBalance;
-    
-        //Defined a `require` statement that checks if the `recipient` is equal to either `accountOne` or `accountTwo`. The `requiere` statement returns the text `"You don't own this account!"` if it does not.
-        
-        function withdraw(uint amount, address payable recipient) public {
-        
-        //Defined a `require` statement that checks if the `balance` is sufficient to accomplish the withdraw operation. If there are insufficient funds, the text `Insufficient funds!` is returned.
-        
-        require(recipient==accountOne||recipient==accountTwo, "You don't own this account!");
-        require(address(this).balance >= amount, "Insufficient funds!");
-        //Added and `if` statement to check if the `lastToWithdraw` is not equal to (`!=`) to `recipient` If `lastToWithdraw` is not equal, then set it to the current value of `recipient`.
-        
-        if (lastToWithdraw!=recipient) {
-            lastToWithdraw=recipient;
-        }
-        // Called the `transfer` function of the `recipient` and pass it the `amount` to transfer as an argument.
-        // Set  `lastWithdrawAmount` equal to `amount`
-        recipient.transfer(amount);
-        lastWithdrawAmount = amount;
-         // Called the `contractBalance` variable and set it equal to the balance of the contract by using `address(this).balance` to refle
-        contractBalance = address(this).balance;
-        }
-        // Defined a `public payable` function named `deposit`.
-        function deposit() public payable {
-        contractBalance = address(this).balance;
-        }
 
-        //Defined a `public` function named `setAccounts` that receive two `address payable` arguments named `account1` and `account2`.
-        function setAccounts(address payable account1, address payable account2) public{
+    constructor() public {
+        initializer = msg.sender;
+    }
+
+    function setAccounts(address payable account1, address payable account2) public {
+        // Only the deployer can configure the two holders, once.
+        require(msg.sender == initializer, "Only deployer can configure");
+        require(accountOne == address(0), "Accounts already configured");
+        require(account1 != address(0) && account2 != address(0) && account1 != account2,
+            "Two distinct nonzero accounts required");
         accountOne = account1;
         accountTwo = account2;
-        }
+    }
 
-        //added the default fallback function** so that your contract can store Ether sent from outside the deposit function.
-        function() external payable {}
+    function withdraw(uint amount, address payable recipient) public {
+        // Check both the caller's authority and the payment destination.
+        require(msg.sender == accountOne || msg.sender == accountTwo, "Only account holders");
+        require(recipient == accountOne || recipient == accountTwo, "Invalid recipient");
+        require(amount > 0 && address(this).balance >= amount, "Invalid amount");
+
+        lastToWithdraw = recipient;
+        lastWithdrawAmount = amount;
+        recipient.transfer(amount);
+    }
+
+    // Read the live balance so direct transfers are included.
+    function contractBalance() public view returns (uint) {
+        return address(this).balance;
+    }
+
+    function deposit() public payable {}
+    function() external payable {}
 }
